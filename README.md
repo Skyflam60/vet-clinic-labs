@@ -15,6 +15,7 @@
 - [Лабораторная работа №11](lab11/README.md) — асинхронная обработка данных: очереди и воркер.
 - [Лабораторная работа №12](lab12/README.md) — сбор и обработка событий: журнал событий и его анализ.
 - [Лабораторная работа №13](lab13/README.md) — полнотекстовый поиск по приёмам в OpenSearch.
+- [Лабораторная работа №14](lab14/README.md) — анализ журнала событий клиники: ClickHouse и Grafana.
 
 ## Запуск
 
@@ -27,5 +28,7 @@
 ЛР №8: из lab8 выполнить docker compose up -d, затем docker compose exec db psql -U postgres -d vetdb и по порядку скрипты из lab8/sql (подробно в lab8/README.md).
 
 ЛР №13: в lab13/src выполнить docker compose up -d (PostgreSQL, Redis, OpenSearch), php bin/reset-db.php, затем php -S localhost:8000 -t public и php bin/worker.php (подробно в lab13/README.md).
+
+ЛР №14: в lab14/src выполнить docker compose up -d (PostgreSQL, Redis, OpenSearch, ClickHouse, Grafana), php bin/reset-db.php, php bin/clickhouse-init.php, затем сервер и воркер; Grafana — http://localhost:3000 (подробно в lab14/README.md).
 
 Для ЛР №6–7 нужен PHP 8.2 или новее с mbstring. Работы запускаются отдельно. ЛР №6 возвращает страницы HTML, ЛР №7 — данные JSON.
