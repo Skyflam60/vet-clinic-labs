@@ -1,0 +1,48 @@
+# PostgreSQL 16, Redis 7 и OpenSearch 2 для лабораторной работы №13 (ветеринарная клиника)
+# Запуск:           docker compose up -d
+# Консоль psql:     docker compose exec db psql -U postgres -d vetdb
+# Консоль Redis:    docker compose exec redis redis-cli
+# Проверка поиска:  curl http://localhost:9200    (OpenSearch стартует 20–60 секунд; нужно примерно 1,5 ГБ свободной памяти для Docker)
+# Если порты заняты:  DB_PORT=5433 REDIS_PORT=6380 OPENSEARCH_PORT=9201 docker compose up -d
+# и те же значения передавайте серверу, воркеру и скриптам.
+# Если OpenSearch завершается с кодом 137 (не хватило памяти): OPENSEARCH_JAVA_OPTS="-Xms256m -Xmx256m" docker compose up -d
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: vetdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: secret
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - ./sql:/sql
+      - vetdata13:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+
+  # Поисковый сервер: один узел, без защиты (только для учёбы!)
+  opensearch:
+    image: opensearchproject/opensearch:2.17.1
+    environment:
+      - discovery.type=single-node
+      - DISABLE_SECURITY_PLUGIN=true        # без логина и HTTPS: в рабочей системе так делать нельзя
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - bootstrap.memory_lock=false
+      - OPENSEARCH_JAVA_OPTS=${OPENSEARCH_JAVA_OPTS:--Xms512m -Xmx512m}
+      - DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI=true
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    ports:
+      - "${OPENSEARCH_PORT:-9200}:9200"
+    volumes:
+      - osdata13:/usr/share/opensearch/data
+
+volumes:
+  vetdata13:
+  osdata13:

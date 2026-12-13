@@ -14,6 +14,7 @@
 - [Лабораторная работа №10](lab10/README.md) — кеширование данных в Redis.
 - [Лабораторная работа №11](lab11/README.md) — асинхронная обработка данных: очереди и воркер.
 - [Лабораторная работа №12](lab12/README.md) — сбор и обработка событий: журнал событий и его анализ.
+- [Лабораторная работа №13](lab13/README.md) — полнотекстовый поиск по приёмам в OpenSearch.
 
 ## Запуск
 
@@ -24,5 +25,7 @@
 ЛР №7: перейти в lab7/src и выполнить php -S localhost:8000 -t public.
 
 ЛР №8: из lab8 выполнить docker compose up -d, затем docker compose exec db psql -U postgres -d vetdb и по порядку скрипты из lab8/sql (подробно в lab8/README.md).
+
+ЛР №13: в lab13/src выполнить docker compose up -d (PostgreSQL, Redis, OpenSearch), php bin/reset-db.php, затем php -S localhost:8000 -t public и php bin/worker.php (подробно в lab13/README.md).
 
 Для ЛР №6–7 нужен PHP 8.2 или новее с mbstring. Работы запускаются отдельно. ЛР №6 возвращает страницы HTML, ЛР №7 — данные JSON.
