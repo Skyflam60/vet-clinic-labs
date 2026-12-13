@@ -1,0 +1,18 @@
+# Источник данных Grafana: ClickHouse (создаётся автоматически при запуске Grafana).
+# Адрес «clickhouse» — имя сервиса в docker-compose.yml: контейнеры видят друг друга по именам. Порт 8123 — HTTP-интерфейс ClickHouse.
+apiVersion: 1
+datasources:
+  - name: ClickHouse
+    uid: clickhouse-events            # постоянный идентификатор: на него ссылаются панели в grafana/dashboards/events.json
+    type: grafana-clickhouse-datasource
+    access: proxy
+    isDefault: true
+    jsonData:
+      host: clickhouse
+      port: 8123
+      protocol: http
+      secure: false
+      username: app
+      defaultDatabase: analytics
+    secureJsonData:
+      password: secret
