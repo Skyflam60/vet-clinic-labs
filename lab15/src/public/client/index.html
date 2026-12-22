@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ветеринарная клиника</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- ===== Экран 1. Ветеринарная клиника ===== -->
+  <div id="login-screen" class="container" style="max-width: 400px;">
+    <form id="login-form" class="card" novalidate>
+      <h1>Ветеринарная клиника</h1>
+
+      <label for="login-email">Email</label>
+      <input id="login-email" type="text" value="anna@example.com" autocomplete="username">
+      <div class="error" id="error-email"></div>
+
+      <label for="login-password">Пароль</label>
+      <input id="login-password" type="password" value="123456" autocomplete="current-password">
+      <div class="error" id="error-password"></div>
+
+      <div class="error" id="error-login"></div>
+      <button type="submit" id="login-button" class="primary">Войти</button>
+
+      <p class="hint">
+        Тестовые участники (пароль у всех <code>123456</code>):<br>
+        <code>anna@example.com</code> — руководитель,<br>
+        <code>igor@example.com</code> — ветеринарный врач,<br>
+        <code>maria@example.com</code> — администратор регистратуры.
+      </p>
+    </form>
+  </div>
+
+  <!-- ===== Экран 2. Список задач ===== -->
+  <div id="main-screen" hidden>
+    <div class="topbar">
+      <strong>Ветклиника · Задачи сотрудников</strong>
+      <span>
+        <span id="user-name"></span>
+        <span id="user-role" class="badge"></span>
+        <button id="logout-button">Выйти</button>
+      </span>
+    </div>
+
+    <div class="container">
+
+      <!-- Форма создания задачи -->
+      <details><summary>Создать задачу</summary>
+      <form id="task-form" class="card" novalidate>
+        <h2>Новая задача</h2>
+
+        <label for="task-title">Название</label>
+        <input id="task-title" type="text">
+        <div class="error" id="error-title"></div>
+
+        <label for="task-description">Описание</label>
+        <textarea id="task-description"></textarea>
+
+        <label for="task-project">Проект</label>
+        <select id="task-project"></select>
+        <div class="error" id="error-project"></div>
+
+        <label for="task-priority">Приоритет</label>
+        <select id="task-priority">
+          <option value="low">Низкий</option>
+          <option value="medium" selected>Средний</option>
+          <option value="high">Высокий</option>
+        </select>
+
+        <label for="task-date">Срок выполнения</label>
+        <input id="task-date" type="date">
+        <div class="error" id="error-date"></div>
+
+        <div class="error" id="error-form"></div>
+        <button type="submit" id="task-button" class="primary">Создать задачу</button>
+      </form>
+      </details>
+
+      <!-- Полнотекстовый поиск (лабораторная работа №13): результаты выводит функция renderSearchResults() из app.js -->
+      <form id="search-form" class="card" novalidate>
+        <h2>Поиск по задачам</h2>
+        <div class="toolbar">
+          <input id="fts-input" type="text" placeholder="Например: форма, «форсма» (с опечаткой) или название проекта">
+          <button type="submit" class="primary">Найти</button>
+        </div>
+        <div id="fts-info" class="hint"></div>
+        <ul id="fts-results" class="search-results"></ul>
+      </form>
+
+      <!-- Помощник на основе AI (лабораторная работа №15): ответ выводит функция renderAiAnswer() из app.js -->
+      <form id="ai-form" class="card" novalidate>
+        <h2>Спросить помощника</h2>
+        <div class="toolbar">
+          <input id="ai-input" type="text" maxlength="300" placeholder="Например: что с формой записи на вакцинацию?">
+          <button type="submit" id="ai-button" class="primary">Спросить</button>
+        </div>
+        <div id="ai-info" class="hint">Помощник находит нужные задачи и отвечает по ним. Это подсказка, а не истина: проверяйте по источникам.</div>
+      </form>
+      <!-- Сюда выводятся резюме задачи (кнопка «Резюме» в таблице) и ответ помощника -->
+      <div id="ai-box" class="card" hidden>
+        <div id="ai-title" class="hint"></div>
+        <p id="ai-text"></p>
+        <ul id="ai-sources" class="search-results"></ul>
+      </div>
+
+      <!-- Фильтры -->
+      <h2>Список задач</h2>
+      <div class="toolbar">
+        <select id="status-filter">
+          <option value="">Все статусы</option>
+          <option value="new">Новая</option>
+          <option value="in_progress">В работе</option>
+          <option value="done">Выполнена</option>
+        </select>
+        <input id="search-input" type="text" placeholder="Поиск по названию...">
+        <button id="refresh-button">Обновить</button>
+      </div>
+
+      <!-- Здесь показываются «Загрузка…», «Ничего не найдено» и ошибки -->
+      <div id="message" class="message" hidden></div>
+
+      <!-- Таблицу заполняет JavaScript -->
+      <table id="task-table">
+        <thead>
+          <tr>
+            <th>№</th>
+            <th>Название</th>
+            <th>Проект</th>
+            <th>Статус</th>
+            <th>Приоритет</th>
+            <th>Срок</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="task-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Скрипты подключаются в конце страницы. mock-api.js из лабораторной работы №5 больше не нужен:
+       на запросы /api/... отвечает настоящий сервер -->
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

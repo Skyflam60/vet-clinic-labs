@@ -1,0 +1,10 @@
+# Откуда Grafana берёт готовые информационные панели: все файлы .json из папки grafana/dashboards (подключена в docker-compose.yml).
+apiVersion: 1
+providers:
+  - name: lab14
+    type: file
+    disableDeletion: false
+    allowUiUpdates: true             # панель можно править в браузере; чтобы сохранить правку в файл, экспортируйте JSON (см. docs/grafana.md)
+    updateIntervalSeconds: 10
+    options:
+      path: /var/lib/grafana/dashboards
