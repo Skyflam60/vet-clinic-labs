@@ -1,0 +1,163 @@
+# Вся система «Задачи команды» для лабораторной работы №16: PostgreSQL, Redis, OpenSearch, ClickHouse, Grafana и (по желанию) само приложение.
+#
+# Программы разбиты на ПРОФИЛИ, чтобы запускать только то, на что хватает памяти (Docker Desktop: Settings → Resources → Memory):
+#
+#   docker compose up -d                                      «лёгкий» набор: PostgreSQL + Redis (около 0,3 ГБ);
+#                                                             PHP-приложение и воркер запускаются на компьютере, как в лабораторных 9–15
+#   docker compose --profile search up -d                     + OpenSearch (полнотекстовый поиск, около 1 ГБ)
+#   docker compose --profile analytics up -d                  + ClickHouse и Grafana (аналитика, около 0,6 ГБ)
+#   docker compose --profile full up -d                       всё сразу, кроме приложения (нужно около 4 ГБ памяти для Docker)
+#   docker compose --profile full --profile app up -d --build всё вместе с приложением и воркером в контейнерах
+#
+# Нужна ли вам вся система? Для проверки работы: лёгкий набор + `php bin/smoke.php` (необязательные компоненты будут «пропущены»).
+# Для демонстрации на защите: полный набор.
+#
+# Консоли:  docker compose exec db psql -U postgres -d taskapp      docker compose exec redis redis-cli
+# Проверка: curl http://localhost:9200 (OpenSearch стартует 20–60 секунд)   curl http://localhost:8123/ping (ClickHouse, ответ Ok.)
+#           Grafana: http://localhost:3000 (вход admin / admin)           Приложение в контейнере: http://localhost:8000/client/
+#
+# Если порт занят (у вас уже стоит свой Redis или PostgreSQL), запустите на других портах и передайте те же значения приложению и воркеру:
+#   DB_PORT=5433 REDIS_PORT=6380 OPENSEARCH_PORT=9201 CLICKHOUSE_PORT=8124 GRAFANA_PORT=3001 docker compose up -d
+#   DB_PORT=5433 REDIS_PORT=6380 OPENSEARCH_PORT=9201 CLICKHOUSE_PORT=8124 php -S localhost:8000 -t public
+#   DB_PORT=5433 REDIS_PORT=6380 OPENSEARCH_PORT=9201 CLICKHOUSE_PORT=8124 php bin/worker.php
+
+name: ${COMPOSE_PROJECT_NAME:-taskapp16}
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: taskapp
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: secret
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - ./sql:/sql
+      - pgdata16:/var/lib/postgresql/data
+    healthcheck:                             # приложение в контейнере дождётся, пока база начнёт отвечать
+      test: ["CMD-SHELL", "pg_isready -U postgres -d taskapp"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Поисковый сервер. Один узел, без защиты (только для учёбы!), память ограничена 512 МБ, чтобы он помещался в Docker.
+  opensearch:
+    image: opensearchproject/opensearch:2.17.1
+    profiles: ["search", "full"]
+    environment:
+      - discovery.type=single-node
+      - DISABLE_SECURITY_PLUGIN=true        # без логина и HTTPS: в рабочей системе так делать нельзя
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - bootstrap.memory_lock=false
+      - OPENSEARCH_JAVA_OPTS=${OPENSEARCH_JAVA_OPTS:--Xms512m -Xmx512m}     # если контейнер завершился с кодом 137 (не хватило памяти), уменьшите: -Xms256m -Xmx256m
+      - DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI=true                          # служебный агент мониторинга ест память и нам не нужен
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    ports:
+      - "${OPENSEARCH_PORT:-9200}:9200"
+    volumes:
+      - osdata16:/usr/share/opensearch/data
+
+  # Аналитическая база ClickHouse. Файл clickhouse/low-memory.xml уменьшает её аппетит: по умолчанию ClickHouse рассчитан на большие серверы.
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8.4
+    profiles: ["analytics", "full"]
+    environment:
+      CLICKHOUSE_USER: app                  # пользователь приложения (обычная учётная запись default для приложения не используется)
+      CLICKHOUSE_PASSWORD: secret
+    ports:
+      - "${CLICKHOUSE_PORT:-8123}:8123"     # HTTP-интерфейс: через него работают приложение, curl и Grafana
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    volumes:
+      - ./clickhouse/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro
+      - ./clickhouse/init.sql:/docker-entrypoint-initdb.d/init.sql:ro     # создаёт базу analytics при первом запуске
+      - chdata16:/var/lib/clickhouse
+
+  # Grafana: графики и информационные панели. Источник данных (ClickHouse) и панель подключаются автоматически из папки grafana/.
+  # Первый запуск скачивает плагин ClickHouse (нужен интернет), поэтому стартует дольше. Вход: admin / admin; просмотр без входа разрешён.
+  grafana:
+    image: grafana/grafana:11.3.0
+    profiles: ["analytics", "full"]
+    depends_on:
+      - clickhouse
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_INSTALL_PLUGINS: grafana-clickhouse-datasource 4.23.5   # плагин ClickHouse (версия закреплена, чтобы панели вели себя одинаково у всех)
+      GF_AUTH_ANONYMOUS_ENABLED: "true"      # смотреть панели можно без входа (только для учёбы)
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_DEFAULT_THEME: light
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - gfdata16:/var/lib/grafana
+
+  # ----- Приложение в контейнерах (профиль app). Необязательно: можно запускать PHP на компьютере. -----
+  # Код берётся из текущей папки (том ./:/app), поэтому правки видны без пересборки. Образ собирается один раз из Dockerfile.
+  app:
+    build: .
+    image: taskapp16-php                       # образ собирается один раз и используется и приложением, и воркером
+    profiles: ["app"]
+    working_dir: /app
+    command: sh -c "php bin/init-db.php && (php bin/clickhouse-init.php || true) && php -S 0.0.0.0:8000 -t public"
+    environment: &app-env
+      DB_HOST: db                              # внутри Docker программы находят друг друга по имени службы, а не по localhost
+      REDIS_HOST: redis
+      OPENSEARCH_URL: http://opensearch:9200
+      CLICKHOUSE_URL: http://clickhouse:8123
+      SEARCH_ENABLED: "${SEARCH_ENABLED:-1}"           # 0 — не использовать OpenSearch (поиск через PostgreSQL)
+      CLICKHOUSE_ENABLED: "${CLICKHOUSE_ENABLED:-1}"   # 0 — не выгружать события в ClickHouse
+      AI_MODE: "${AI_MODE:-mock}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./:/app
+    ports:
+      - "${APP_PORT:-8000}:8000"
+
+  worker:
+    build: .
+    image: taskapp16-php
+    profiles: ["app"]
+    working_dir: /app
+    command: sh -c "php bin/init-db.php && php bin/worker.php"
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./:/app
+    restart: unless-stopped
+
+volumes:
+  pgdata16:
+  osdata16:
+  chdata16:
+  gfdata16:
